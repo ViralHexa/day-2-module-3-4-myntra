@@ -1,0 +1,198 @@
+STACK TRACE PLAYGROUND - EXPLANATIONS AND POSSIBLE FIXES
+========================================================
+
+Source file:
+stacktrace.txt
+
+This document explains the 5 stack traces listed in the lab and gives
+possible fixes in a plain-text format that is easy to read and paste into
+Word or other notes.
+
+
+----------------------------------------------------------------------
+TRACE 1: React render TypeError
+----------------------------------------------------------------------
+
+Error Type:
+TypeError: Cannot read properties of undefined (reading 'items')
+
+Failing File and Line:
+src/components/Dashboard.jsx:42:18
+
+What It Means:
+The Dashboard component crashes while rendering because line 42 tries to
+read `.items` from a value that is undefined.
+
+Likely Root Cause:
+A nested object is being used before it exists. For example:
+
+  const items = props.user.orders.items;
+
+If `props.user` or `props.user.orders` is missing, React throws this error.
+This usually happens when data is still loading.
+
+Possible Fix:
+Use optional chaining and a fallback value:
+
+  const items = props.user?.orders?.items ?? [];
+
+Also consider showing a loading state or empty state until the data is
+available.
+
+
+----------------------------------------------------------------------
+TRACE 2: Hook dependency warning
+----------------------------------------------------------------------
+
+Error Type:
+Warning: Mutable values like 'countRef.current' should not be used to
+compute derived data
+
+Failing File and Line:
+src/hooks/useCounter.ts:24:12
+Referenced from:
+src/components/Dashboard.jsx:60:5
+
+What It Means:
+React is warning that a mutable ref value is being used in logic that
+expects stable tracked dependencies.
+
+Likely Root Cause:
+`countRef.current` is probably being read directly inside a hook such as
+`useEffect`, `useMemo`, or another derived calculation. Refs are mutable,
+but changes to refs do not trigger rerenders, so React warns that the logic
+may become inconsistent.
+
+Possible Fix:
+Capture the ref value in a local variable inside the effect, or move the
+value into state if UI logic depends on it.
+
+Example:
+
+  useEffect(() => {
+    const currentCount = countRef.current;
+    report(currentCount);
+  }, []);
+
+If the value should trigger UI updates, `useState` is usually a better fit
+than `useRef`.
+
+
+----------------------------------------------------------------------
+TRACE 3: Backend route crash
+----------------------------------------------------------------------
+
+Error Type:
+TypeError: Cannot destructure property 'email' of 'req.body' as it is
+undefined
+
+Failing File and Line:
+src/routes/auth.js:18:11
+
+What It Means:
+The backend route handler crashes because it tries to read `email` from
+`req.body`, but `req.body` is undefined.
+
+Likely Root Cause:
+The Express app may not be parsing JSON request bodies, or the client may
+be sending no request body at all. Another common issue is sending the body
+without the correct `Content-Type: application/json` header.
+
+Possible Fix:
+1. Make sure Express JSON middleware is enabled:
+
+     app.use(express.json());
+
+2. Defensively handle missing bodies:
+
+     const { email, password } = req.body ?? {};
+
+3. Return a 400 response if required fields are missing.
+
+4. Confirm the client sends JSON with the correct content type.
+
+
+----------------------------------------------------------------------
+TRACE 4: Missing module during startup
+----------------------------------------------------------------------
+
+Error Type:
+Error: Cannot find module './controllers/userController'
+
+Failing File and Line:
+src/server.js:6:24
+
+What It Means:
+Node.js fails while starting the server because it cannot resolve the
+imported controller module.
+
+Likely Root Cause:
+The file does not exist at the expected path, the import path is wrong, the
+filename changed, or the filename casing does not match exactly.
+
+Possible Fix:
+1. Check whether the file actually exists:
+
+     src/controllers/userController.js
+
+2. If the file was renamed or moved, update the import path.
+
+3. Make sure the filename casing matches exactly, especially if the project
+   runs in a case-sensitive environment.
+
+Example:
+If the real file is `usersController.js`, update the import accordingly.
+
+
+----------------------------------------------------------------------
+TRACE 5: Port already in use
+----------------------------------------------------------------------
+
+Error Type:
+Error: listen EADDRINUSE: address already in use :::4000
+
+Failing File and Line:
+src/server.js:38:5
+
+What It Means:
+The backend tries to start on port 4000, but another process is already
+using that port, so the server cannot bind to it.
+
+Likely Root Cause:
+Another copy of the same backend is already running, or a different program
+is using port 4000.
+
+Possible Fix:
+1. Stop the process already using port 4000.
+
+2. Or run the app on a different port, for example:
+
+     const PORT = process.env.PORT || 4000;
+
+   Then start it with a different environment value such as 4001.
+
+3. On Windows, you can inspect the port with:
+
+     netstat -ano | findstr :4000
+
+Then identify and stop the conflicting process if appropriate.
+
+
+----------------------------------------------------------------------
+QUICK SUMMARY
+----------------------------------------------------------------------
+
+Trace 1:
+Unsafe nested property access during React render.
+
+Trace 2:
+Mutable ref used in hook logic where React expects stable dependencies.
+
+Trace 3:
+Route handler assumes `req.body` exists before validating it.
+
+Trace 4:
+Server imports a module that cannot be found at startup.
+
+Trace 5:
+Server port is already occupied by another process.
