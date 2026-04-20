@@ -1,7 +1,8 @@
-﻿const express = require("express");
+const express = require("express");
 const cors = require("cors");
 
 const app = express();
+
 app.use(cors());
 app.use(express.json());
 
@@ -11,7 +12,8 @@ const users = {
 };
 
 app.post("/login", (req, res) => {
-  const { userId, password } = req.body;
+  const { userId, password } = req.body ?? {};
+
   if (!userId || !password) {
     return res.status(400).json({ error: "Enter both user ID and password." });
   }
